@@ -1,18 +1,17 @@
-name: Keep monitoring awake
+name: Keep backend awake
 
-# Los servicios free de Render se duermen tras 15 min sin tráfico entrante.
-# Este ping periódico mantiene despiertos Prometheus y Grafana para que el
-# histórico de métricas no se pierda (el disco del free tier es efímero).
+# Los servicios free de Render se duermen tras 15 min sin tráfico. Se mantiene
+# despierto solo el backend y solo de día: el plan gratuito da 750 horas al mes
+# para TODOS los servicios, y al agotarlas los suspende hasta el mes siguiente.
+# Grafana y Prometheus se quedan dormidos y despiertan al abrir su enlace.
 on:
   schedule:
-    - cron: '*/10 * * * *'
+    - cron: '*/10 6-20 * * *' # UTC: de 7:00 a 22:00 en invierno (una hora más en verano)
   workflow_dispatch:
 
 jobs:
   ping:
     runs-on: ubuntu-latest
     steps:
-      - name: Ping Prometheus y Grafana
-        run: |
-          curl -sf -o /dev/null --max-time 60 https://skyfence-prometheus.onrender.com/-/healthy || echo "Prometheus no responde"
-          curl -sf -o /dev/null --max-time 60 https://skyfence-grafana.onrender.com/api/health || echo "Grafana no responde"
+      - name: Ping backend
+        run: curl -sf -o /dev/null --max-time 90 https://skyfence-backend.onrender.com/actuator/health || echo "El backend no responde"

@@ -186,6 +186,8 @@ SkyFence/
 
 Levanta toda la aplicación (PostgreSQL + backend + frontend) con un solo comando:
 
+Antes, copia `.env.example` a `.env` y rellena los valores. `JWT_SECRET` es obligatorio (genera uno con `openssl rand -base64 48`).
+
 ```bash
 docker-compose up --build
 ```
@@ -251,7 +253,8 @@ Documentación interactiva disponible en `http://localhost:8080/swagger-ui.html`
 | `GET` | `/api/aircraft/flying` | Solo aeronaves en vuelo (no en tierra) |
 | `GET` | `/api/zones` | Zonas restringidas configuradas |
 | `POST` | `/api/zones` | Añadir nueva zona restringida |
-| `DELETE` | `/api/zones/{id}` | Eliminar zona por ID |
+| `PUT` | `/api/zones/{id}` | Modificar una zona (solo `ADMIN`) |
+| `DELETE` | `/api/zones/{id}` | Eliminar zona por ID (solo `ADMIN`) |
 | `GET` | `/api/alerts` | Histórico paginado de alertas (`?page`, `?size`, `?severity`, `?hours`) |
 | `POST` | `/api/simulate` | Simular una intrusión en una zona (`?zoneId`) |
 
@@ -438,7 +441,7 @@ Además del stack local, Grafana y Prometheus están desplegados en Render (free
 - **Prometheus** (`monitoring/render/prometheus/`) scrapea el backend público (`skyfence-backend.onrender.com/actuator/prometheus`) cada 30 s.
 - **Grafana** (`monitoring/render/grafana/`) sirve el dashboard *SkyFence Backend* con acceso anónimo de solo lectura (sin panel de Loki, que solo existe en local).
 - El dashboard se embebe en la vista **Salud del Sistema** del frontend vía `VITE_GRAFANA_URL`.
-- El workflow `.github/workflows/keep-alive.yml` hace ping cada 10 min para evitar que los servicios free se duerman y pierdan el histórico de métricas.
+- El workflow `.github/workflows/keep-alive.yml` mantiene despierto **solo el backend**, de 7:00 a 22:00 en invierno. Render da 750 horas gratuitas al mes para todos los servicios y los suspende al agotarlas, así que Grafana y Prometheus se duermen y arrancan al abrir su enlace (alrededor de un minuto). A cambio, en producción no se guarda un histórico continuo de métricas; en local sí.
 
 ### Integración MQTT para sensores IoT
 
@@ -495,7 +498,7 @@ En segundos aparece la alerta `HIGH — Aeropuerto Madrid-Barajas` en el dashboa
 
 El sistema de alertas funciona sin Alertmanager (el free tier de Render no admite otro servicio) combinando dos piezas:
 
-**1. Reglas de alerta en Prometheus** (`monitoring/alerts.yml`, desplegadas también en Render): Prometheus las evalúa continuamente y expone su estado en [`/alerts`](https://skyfence-prometheus.onrender.com/alerts) y vía la API (`/api/v1/alerts`).
+**1. Reglas de alerta en Prometheus** (`monitoring/alerts.yml`, desplegadas también en Render): Prometheus las evalúa mientras está en marcha y expone su estado en [`/alerts`](https://skyfence-prometheus.onrender.com/alerts) y vía la API (`/api/v1/alerts`).
 
 | Alerta | Severidad | Se dispara cuando... |
 |--------|-----------|----------------------|
@@ -512,8 +515,8 @@ El sistema de alertas funciona sin Alertmanager (el free tier de Render no admit
 
 Los umbrales están parametrizados en el propio YAML (`expr` y `for`) para ajustarlos según madure el proyecto.
 
-**2. Notificaciones vía GitHub Actions** (`.github/workflows/health-alert.yml`): cada 15 min comprueba backend, frontend, Grafana y Prometheus, y consulta las alertas *firing*. Si detecta una caída o una alerta **critical**:
+**2. Notificaciones vía GitHub Actions** (`.github/workflows/health-alert.yml`): cada 15 min, en el mismo horario que `keep-alive.yml`, comprueba backend y frontend. La comprobación del backend usa `/actuator/health`, que incluye la base de datos y el circuit breaker. Si detecta una caída:
 
 - Abre un issue con la etiqueta `outage` (GitHub envía correo automáticamente) con el detalle y enlaces a Prometheus/Grafana/Render.
-- **Anti-spam**: nunca hay más de un issue de caída abierto; las alertas *warning* solo quedan en el log del workflow.
+- **Anti-spam**: nunca hay más de un issue de caída abierto.
 - Cuando todo se recupera, el issue se cierra solo con un comentario de resolución.
