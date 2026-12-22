@@ -56,6 +56,39 @@ jobs:
         working-directory: frontend
         run: npm audit --audit-level=high
 
+  admin-tests:
+    name: Admin (Angular) – Tests, build & E2E
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: admin
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Node 22
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: admin/package-lock.json
+
+      - run: npm ci
+      - run: npm audit --audit-level=high
+      - run: npm test
+      - run: npm run build
+
+      - name: E2E (Playwright)
+        run: |
+          npx playwright install --with-deps chromium
+          npm run e2e
+
+      - name: Upload traces
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-traces
+          path: admin/test-results/
+
   # Se ejecuta también en los PR: una imagen con un fallo crítico corregible
   # no llega a main ni a desplegarse.
   image-scan:
@@ -86,7 +119,7 @@ jobs:
 
   docker-build-push:
     name: Docker – Build & Push (GHCR)
-    needs: [backend-tests, frontend-build, image-scan]
+    needs: [backend-tests, frontend-build, admin-tests, image-scan]
     runs-on: ubuntu-latest
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     permissions:
