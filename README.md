@@ -8,6 +8,7 @@ Sistema de monitorización de aeronaves que consume datos reales de [adsb.fi](ht
 ![Spring Boot](https://img.shields.io/badge/Spring_Boot_3-6DB33F?style=flat&logo=springboot&logoColor=white)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-316192?style=flat&logo=postgresql&logoColor=white)
 ![React](https://img.shields.io/badge/React_18-20232A?style=flat&logo=react&logoColor=61DAFB)
+![Angular](https://img.shields.io/badge/Angular_22-0F0F11?style=flat&logo=angular&logoColor=white)
 ![Docker](https://img.shields.io/badge/Docker-2496ED?style=flat&logo=docker&logoColor=white)
 
 [![CI/CD Pipeline](https://github.com/laloba04/SkyFence/actions/workflows/ci.yml/badge.svg)](https://github.com/laloba04/SkyFence/actions/workflows/ci.yml)
@@ -40,6 +41,14 @@ Sistema de monitorización de aeronaves que consume datos reales de [adsb.fi](ht
 
 ![Mapa en tiempo real](docs/screenshot-map.png)
 
+### Panel de administración (Angular)
+
+![Zonas en el panel de administración](docs/screenshot-admin-zonas.png)
+
+![Alertas en el panel de administración](docs/screenshot-admin-alertas.png)
+
+Capturas con datos de ejemplo.
+
 ![Swagger API](docs/screenshot-swagger.png)
 
 ---
@@ -49,6 +58,7 @@ Sistema de monitorización de aeronaves que consume datos reales de [adsb.fi](ht
 - **Monitorización en tiempo real:** Mapa interactivo con todas las aeronaves (actualizado vía adsb.fi).
 - **Geofencing Dinámico (Haversine):** Cálculo de distancias a zonas restringidas como aeropuertos o bases de seguridad.
 - **Gestor de Zonas:** Panel integrado en UI para crear y eliminar zonas al vuelo con efecto inmediato.
+- **Panel de administración en Angular:** zonas, alertas en directo, histórico, usuarios y roles. Solo para cuentas `ADMIN`.
 - **Simulador de Intrusiones:** Inyección de drones de prueba para validar el disparo visual y persistencia de alertas.
 - **Alertas STOMP / WebSocket:** Notificaciones asíncronas de bajísima latencia sin recargar la web.
 - **Histórico de alertas:** Consulta paginada con filtros por severidad y rango de horas, persistido en PostgreSQL.
@@ -106,6 +116,15 @@ adsb.fi API
 | Cliente WebSocket | @stomp/stompjs + sockjs-client |
 | Contenedores | Docker + Docker Compose |
 | Monitorización | Grafana + Prometheus + Loki + Promtail + Dozzle |
+
+---
+
+## Documentación
+
+- [Arquitectura](docs/arquitectura.md): componentes, flujo de una alerta y autenticación.
+- [Decisiones](docs/decisiones.md): por qué se eligió cada cosa y qué se descartó.
+- [Problemas](docs/problemas.md): fallos encontrados y cómo se resolvieron.
+- [Seguridad](SECURITY.md)
 
 ---
 
@@ -169,6 +188,12 @@ SkyFence/
 │       │   └── useWebSocket.js
 │       ├── App.jsx
 │       └── main.jsx
+├── admin/                    Panel de administración (Angular)
+│   ├── e2e/                  Tests de Playwright
+│   └── src/app/
+│       ├── core/             API, sesión, interceptor, guard y WebSocket
+│       └── features/         login, shell, zones, alerts, users
+├── docs/
 ├── monitoring/
 │   ├── docker-compose.yml
 │   ├── prometheus.yml
@@ -221,7 +246,14 @@ mvn spring-boot:run
 cd frontend
 npm install
 npm run dev
+
+# Panel de administración (en otra terminal; necesita Node 22.22.3 o posterior)
+cd admin
+npm install
+npm start        # http://localhost:4200
 ```
+
+El backend necesita las variables `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, `JWT_SECRET` y `ADMIN_PASSWORD` (crea el primer administrador). Para desplegar el panel, añade su dirección a `CORS_ALLOWED_ORIGINS` en el backend: se usa para la API y para el WebSocket.
 
 ---
 
@@ -232,7 +264,7 @@ El esquema lo gobiernan las migraciones versionadas de `backend/src/main/resourc
 - `V1__esquema_inicial.sql` — esquema base (solo se ejecuta en BD vacías).
 - `V2__zonas_iniciales.sql` — las 14 zonas restringidas por defecto.
 
-Las bases de datos creadas antes de Flyway se adoptan automáticamente (`baseline-on-migrate` en la versión 1). **Para cambiar el esquema**: añade `V<n>__descripcion.sql` con el `ALTER TABLE` correspondiente y actualiza la entidad JPA; Flyway lo aplica en el siguiente arranque. Nunca edites una migración ya aplicada. Los tests usan H2 con `create-drop`, sin Flyway.
+Las bases de datos creadas antes de Flyway se adoptan automáticamente (`baseline-on-migrate` en la versión 1). **Para cambiar el esquema**: añade `V<n>__descripcion.sql` con el `ALTER TABLE` correspondiente y actualiza la entidad JPA; Flyway lo aplica en el siguiente arranque. Nunca edites una migración ya aplicada. La mayoría de tests usan H2 con `create-drop`, sin Flyway; `PostgresMigrationTest` aplica las migraciones en un PostgreSQL real.
 
 ### Cooldown de alertas
 
@@ -320,45 +352,22 @@ Clasificación de severidad:
 ## Tests
 
 ```bash
-cd backend
-mvn test
+cd backend && mvn test            # backend
+cd admin && npm test              # panel: unitarios
+cd admin && npx playwright install chromium && npm run e2e   # panel: E2E
 ```
 
-Cobertura incluida:
+| Qué se prueba | Con qué | Dónde |
+|---|---|---|
+| Geofencing, alertas, cooldown, retención, MQTT, Stripe | JUnit 5 + Mockito | `service/` |
+| Endpoints y validación | MockMvc | `controller/` |
+| Permisos por rol con tokens reales | Spring Boot Test + H2 | `AuthorizationIntegrationTest` |
+| Retry y circuit breaker de adsb.fi | Resilience4j | `FlightDataResilienceTest` |
+| Migraciones de Flyway y consultas | Testcontainers + PostgreSQL 16 | `PostgresMigrationTest` (se omite sin Docker) |
+| Sesión, interceptor, guard y formulario de zonas | Vitest | `admin/src/**/*.spec.ts` |
+| Recorridos completos del panel, en escritorio y móvil | Playwright | `admin/e2e/` |
 
-**GeofenceServiceTest** (Mockito):
-- Aeronave dentro de zona genera alerta
-- Aeronave fuera de zona no genera alerta
-- Aeronave sin coordenadas devuelve lista vacía
-- Aeronave muy cercana al centro → severidad `HIGH`
-- Aeronave en varias zonas simultáneamente → múltiples alertas
-- Distancia Madrid-Barcelona ≈ 505 km (validación Haversine)
-- Sin zonas configuradas → sin alertas
-
-**AircraftServiceTest** (Mockito):
-- `getAllAircraft` devuelve todas las aeronaves
-- `getAllAircraft` devuelve lista vacía si no hay datos
-- `getAircraftInFlight` devuelve solo aeronaves en vuelo
-- `getAircraftInFlight` devuelve vacío si todas en tierra
-
-**AircraftControllerTest** (MockMvc):
-- `GET /api/aircraft` devuelve 200 con datos
-- `GET /api/aircraft/live` devuelve 200
-- `GET /api/aircraft/flying` devuelve 200
-
-**ZoneControllerTest** (MockMvc):
-- `GET /api/zones` devuelve 200 con zonas
-- `GET /api/zones` devuelve lista vacía si no hay zonas
-- `POST /api/zones` crea y devuelve la zona guardada
-- `DELETE /api/zones/{id}` elimina la zona por ID
-
-**FlightDataResilienceTest** (Resilience4j):
-- Retry ejecuta exactamente 3 intentos antes de rendirse
-- Fallback retorna caché local cuando la API no responde
-- Circuit breaker en estado OPEN no realiza nuevas llamadas
-- Circuit breaker en estado HALF_OPEN permite llamada de sondeo
-
-> Los tests usan un perfil `test` con H2 en memoria — no requieren PostgreSQL.
+Los E2E usan un backend simulado en memoria: comprueban el panel, no la integración con el backend real.
 
 ---
 
