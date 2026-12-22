@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class JwtServiceTest {
@@ -59,5 +60,18 @@ class JwtServiceTest {
     @Test
     void extractUsername_invalidToken_throwsException() {
         assertThrows(Exception.class, () -> jwtService.extractUsername("not.a.valid.token"));
+    }
+
+    @Test
+    void validateSecret_missingShortOrPublishedSecret_failsFast() {
+        for (String bad : new String[]{"", "too-short", "skyfence-dev-secret-key-must-be-at-least-32-chars"}) {
+            ReflectionTestUtils.setField(jwtService, "secret", bad);
+            assertThrows(IllegalStateException.class, jwtService::validateSecret);
+        }
+    }
+
+    @Test
+    void validateSecret_privateSecret_isAccepted() {
+        assertDoesNotThrow(jwtService::validateSecret);
     }
 }

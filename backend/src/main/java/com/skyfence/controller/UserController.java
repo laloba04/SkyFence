@@ -4,6 +4,7 @@ import com.skyfence.dto.UserResponse;
 import com.skyfence.model.Role;
 import com.skyfence.model.User;
 import com.skyfence.repository.UserRepository;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -24,6 +25,10 @@ public class UserController {
 
     @GetMapping("/me")
     public ResponseEntity<UserResponse> me(@AuthenticationPrincipal User user) {
+        // GET /api/** es público, así que aquí puede llegar una petición sin token
+        if (user == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        }
         return userRepository.findById(user.getId())
                 .map(u -> ResponseEntity.ok(UserResponse.from(u)))
                 .orElse(ResponseEntity.notFound().build());

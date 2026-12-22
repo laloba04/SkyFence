@@ -8,6 +8,7 @@ import com.skyfence.model.User;
 import com.skyfence.repository.UserRepository;
 import com.skyfence.security.JwtService;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.validation.Valid;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
@@ -71,11 +72,8 @@ public class AuthController {
     }
 
     @PostMapping("/register")
-    public ResponseEntity<?> register(@RequestBody RegisterRequest req, HttpServletRequest httpRequest) {
+    public ResponseEntity<?> register(@Valid @RequestBody RegisterRequest req, HttpServletRequest httpRequest) {
         String ip = sanitize(httpRequest.getRemoteAddr());
-        if (req.getEmail() == null || req.getEmail().isBlank()) {
-            return ResponseEntity.badRequest().body(Map.of("error", "Email is required"));
-        }
         if (userRepository.existsByUsername(req.getUsername())) {
             MDC.put("ip", ip);
             MDC.put("event", "REGISTER_DUPLICATE");
@@ -86,16 +84,9 @@ public class AuthController {
         if (userRepository.existsByEmail(req.getEmail())) {
             return ResponseEntity.badRequest().body(Map.of("error", "Email already in use"));
         }
-        Role role;
-        try {
-            role = req.getRole() != null ? Role.valueOf(req.getRole().toUpperCase()) : Role.OPERATOR;
-        } catch (IllegalArgumentException e) {
-            MDC.put("ip", ip);
-            MDC.put("event", "REGISTER_INVALID_ROLE");
-            log.warn("Register failed: invalid role '{}' for username '{}'", sanitize(req.getRole()), sanitize(req.getUsername()));
-            MDC.clear();
-            return ResponseEntity.badRequest().body(Map.of("error", "Invalid role"));
-        }
+        // El registro es público: el rol nunca lo decide el cliente. Solo un ADMIN
+        // puede ascender a otro usuario (PATCH /api/users/{id}/role).
+        Role role = Role.OPERATOR;
         User user = new User(req.getUsername(), passwordEncoder.encode(req.getPassword()), role, req.getEmail());
         userRepository.save(user);
 

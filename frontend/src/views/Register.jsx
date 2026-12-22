@@ -26,7 +26,6 @@ export default function Register() {
         username: form.username,
         email: form.email,
         password: form.password,
-        role: 'OPERATOR',
       });
       navigate('/login', { state: { registered: true } });
     } catch (err) {
@@ -60,7 +59,7 @@ export default function Register() {
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
             <label style={{ fontSize: '14px', fontWeight: '600', color: '#374151' }}>Contraseña</label>
-            <input name="password" type="password" value={form.password} onChange={handleChange} placeholder="••••••••" required style={inputStyle} />
+            <input name="password" type="password" value={form.password} onChange={handleChange} placeholder="Mínimo 8 caracteres" minLength={8} maxLength={72} required style={inputStyle} />
           </div>
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>

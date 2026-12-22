@@ -9,7 +9,8 @@ Abre un issue en GitHub con la etiqueta `security` (o contacta con la propietari
 ## Autenticación y autorización
 
 - **JWT stateless**: la API no usa sesiones ni cookies. El token (HS256, expiración 24 h) viaja en el header `Authorization: Bearer` y el frontend lo guarda en `localStorage`.
-- **Roles**: `ADMIN` y `OPERATOR`, aplicados con `@EnableMethodSecurity` y reglas por endpoint.
+- **Roles**: `ADMIN` y `OPERATOR`, aplicados con `@EnableMethodSecurity` y reglas por endpoint. El registro público crea siempre `OPERATOR`: si la petición incluye un rol, se ignora. Solo un `ADMIN` puede ascender a otro usuario.
+- **401 y 403**: sin credenciales válidas se responde `401`; con ellas pero sin permiso, `403`.
 - **Contraseñas**: BCrypt.
 - **CSRF desactivado a propósito**: al no haber cookies de autenticación, una petición cross-site forjada llega sin credencial y recibe 401. Justificado en `SecurityConfig` (regla CodeQL `java/spring-disabled-csrf-protection`).
 
@@ -34,7 +35,9 @@ Abre un issue en GitHub con la etiqueta `security` (o contacta con la propietari
 |----------|--------|---------------|
 | `POST /api/auth/**` | Público | Login/registro; protegido por rate limiting |
 | `GET /api/**` | Público | Datos de lectura (aeronaves, zonas, alertas) — la app es de consulta pública |
-| Escrituras `/api/**` | JWT + rol | Crear/editar/borrar zonas requiere autenticación |
+| `POST /api/zones` | JWT | Crear zonas requiere autenticación; el plan gratuito limita a los operadores |
+| `PUT` y `DELETE /api/zones/{id}` | JWT + `ADMIN` | Afectan a zonas que usa todo el sistema |
+| Resto de escrituras `/api/**` | JWT + rol | Gestión de usuarios solo para `ADMIN` |
 | `POST /api/stripe/webhook` | Público | La firma del webhook se verifica dentro del handler |
 | `/ws/**` | Público | WebSocket de alertas en tiempo real (solo emite datos ya públicos por GET) |
 | `/swagger-ui/**`, `/api-docs/**` | Público | Documentación de la API; decisión consciente al ser un proyecto demostrativo |
@@ -45,7 +48,7 @@ Riesgo aceptado y documentado: `health` con `show-details=always` revela el esta
 ## Protecciones en runtime
 
 - **Rate limiting** (Bucket4j) por IP en lectura y escritura; los excesos devuelven 429 y se registran como `SECURITY ALERT`.
-- **Validación de entrada** en la ingesta MQTT (icao24 alfanumérico, coordenadas en rango, callsign saneado) y sanitización del header `X-Request-ID` contra log injection.
+- **Validación de entrada** en registro y zonas (Bean Validation: longitud de contraseña, formato de usuario y correo, rangos de coordenadas y radio) y en la ingesta MQTT (icao24 alfanumérico, coordenadas en rango, callsign saneado) y sanitización del header `X-Request-ID` contra log injection.
 - **Resiliencia**: retry + circuit breaker en la API externa; timeouts en todas las llamadas salientes.
 - **Logs**: estructurados en JSON con correlation IDs; los eventos de seguridad llevan el prefijo `SECURITY ALERT:`.
 
@@ -63,7 +66,7 @@ Riesgo aceptado y documentado: `health` con `show-details=always` revela el esta
 - Nunca subir credenciales reales a git.
 - En local, usar `.env` (ya en `.gitignore`); en `.env.example` solo placeholders.
 - En despliegues, usar los gestores de secretos de Render/Vercel y GitHub Secrets (BD, JWT, Stripe, Sonar).
-- `JWT_SECRET` tiene un valor de desarrollo por defecto que **debe** sobreescribirse en producción.
+- `JWT_SECRET` es obligatorio y no tiene valor por defecto: el backend no arranca si falta, si mide menos de 32 bytes o si es el valor que estuvo publicado en este repositorio. Para generar uno: `openssl rand -base64 48`.
 
 ### Si se expone un secreto
 
@@ -81,7 +84,8 @@ Cada push y PR a `main` dispara:
 | **Gitleaks** | `secret-scan.yml` | Secretos y credenciales subidos por accidente |
 | **CodeQL** | `codeql.yml` | SAST — vulnerabilidades Java y riesgos de inyección |
 | **SonarCloud** | `sonar.yml` | Calidad, security hotspots y cobertura (omitido en PRs de Dependabot, que no reciben secrets) |
-| **npm audit** | `ci.yml` | Vulnerabilidades de dependencias del frontend (SCA) |
+| **npm audit** | `ci.yml` | Vulnerabilidades de dependencias del frontend (SCA); una alta o crítica detiene el pipeline |
+| **Trivy** | `ci.yml` | Vulnerabilidades críticas con parche disponible en las imágenes Docker; detiene el pipeline antes de publicarlas |
 | **Dependabot** | `dependabot.yml` | Actualizaciones semanales de Maven, npm y GitHub Actions |
 
 ### Escaneo local de secretos
