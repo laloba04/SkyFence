@@ -1,0 +1,22 @@
+<header>
+  <span class="brand">SkyFence</span>
+  <nav aria-label="Secciones">
+    <a routerLink="/zonas" routerLinkActive="active" ariaCurrentWhenActive="page">Zonas</a>
+    <a routerLink="/alertas" routerLinkActive="active" ariaCurrentWhenActive="page">
+      Alertas
+      @if (live.alerts().length) {
+        <span class="count" aria-label="nuevas">{{ live.alerts().length }}</span>
+      }
+    </a>
+    <a routerLink="/usuarios" routerLinkActive="active" ariaCurrentWhenActive="page">Usuarios</a>
+  </nav>
+  <span class="status" [class.on]="live.connected()" role="status">
+    {{ live.connected() ? 'En directo' : 'Sin conexión' }}
+  </span>
+  <span class="user">{{ auth.username() }}</span>
+  <button type="button" (click)="logout()">Salir</button>
+</header>
+
+<main>
+  <router-outlet />
+</main>

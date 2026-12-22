@@ -1,0 +1,252 @@
+/* Cada zona, alerta o usuario se muestra como una ficha de progresión de vuelo:
+   las tiras de papel con las que se organiza el tráfico en una torre de control. */
+@import '@fontsource/b612/400.css';
+@import '@fontsource/b612/700.css';
+
+:root {
+  --tower: #1d2b2a;
+  --bay: #dce2df;
+  --paper: #fbfaf5;
+  --line: #c9cfca;
+  --ink: #17211f;
+  --muted: #55625e;
+  --action: #0b6b62;
+  --high: #b3261e;
+  --medium: #b07400;
+  --airport: #1f5fa8;
+  --military: #6b5a1e;
+  --nuclear: #a3195b;
+  color-scheme: light;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--bay);
+  color: var(--ink);
+  font:
+    400 1rem/1.5 'B612',
+    system-ui,
+    sans-serif;
+}
+
+h1,
+h2,
+p,
+ul {
+  margin: 0;
+}
+
+h1 {
+  font-size: 1.6rem;
+  line-height: 1.2;
+}
+
+h2 {
+  font-size: 1.1rem;
+}
+
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  padding: 0.4rem 0.8rem;
+  background: var(--paper);
+  border: 1px solid #8b9893;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+button:hover:not(:disabled) {
+  border-color: var(--ink);
+}
+
+button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+button.primary {
+  background: var(--action);
+  border-color: var(--action);
+  color: #fff;
+}
+
+button.danger {
+  background: var(--high);
+  border-color: var(--high);
+  color: #fff;
+}
+
+input,
+select {
+  width: 100%;
+  padding: 0.5rem 0.6rem;
+  background: #fff;
+  border: 1px solid #8b9893;
+}
+
+:focus-visible {
+  outline: 3px solid #e39b1f;
+  outline-offset: 2px;
+}
+
+.field {
+  display: grid;
+  gap: 0.3rem;
+  align-content: start;
+  font-size: 0.95rem;
+}
+
+.field [aria-invalid='true'] {
+  border-color: var(--high);
+}
+
+.field small {
+  color: var(--high);
+  font-size: 0.85rem;
+}
+
+.mono {
+  font-variant-numeric: tabular-nums;
+}
+
+.page-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+}
+
+.notice {
+  margin-bottom: 1rem;
+  padding: 0.7rem 1rem;
+  background: var(--paper);
+  border: 1px solid var(--action);
+}
+
+.notice.error {
+  border-color: var(--high);
+  color: var(--high);
+}
+
+.empty {
+  padding: 1.25rem;
+  border: 1px dashed #8b9893;
+  color: var(--muted);
+}
+
+.strips {
+  display: grid;
+  gap: 0.4rem;
+  padding: 0;
+  list-style: none;
+}
+
+.strip {
+  --holder: #7c8985;
+  display: flex;
+  align-items: stretch;
+  background: var(--paper);
+  border-left: 1rem solid var(--holder);
+}
+
+.strip[data-kind='AIRPORT'] {
+  --holder: var(--airport);
+}
+.strip[data-kind='MILITARY'] {
+  --holder: var(--military);
+}
+.strip[data-kind='NUCLEAR'] {
+  --holder: var(--nuclear);
+}
+.strip[data-kind='HIGH'] {
+  --holder: var(--high);
+}
+.strip[data-kind='MEDIUM'] {
+  --holder: var(--medium);
+}
+.strip[data-kind='ADMIN'] {
+  --holder: var(--action);
+}
+
+.strip.selected {
+  outline: 2px solid var(--holder);
+}
+
+.cell {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 0.6rem 0.9rem;
+  border-left: 1px solid var(--line);
+}
+
+.cell.main {
+  flex: 1;
+  min-width: 0;
+  border-left: 0;
+}
+
+.cell.main span {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.cell.main strong,
+.cell.main span {
+  overflow-wrap: anywhere;
+}
+
+.cell.data {
+  display: block;
+  align-content: center;
+  min-width: 7rem;
+  font-variant-numeric: tabular-nums;
+  font-size: 0.9rem;
+}
+
+.cell.buttons {
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.4rem;
+  font-size: 0.9rem;
+}
+
+@media (max-width: 48rem) {
+  .strip {
+    flex-wrap: wrap;
+  }
+
+  .cell.main,
+  .cell.buttons {
+    flex-basis: 100%;
+  }
+
+  .cell.data {
+    flex: 1;
+    border-top: 1px solid var(--line);
+  }
+
+  .cell.main + .cell.data,
+  .cell.buttons {
+    border-left: 0;
+  }
+
+  .cell.buttons {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    border-top: 1px solid var(--line);
+  }
+}

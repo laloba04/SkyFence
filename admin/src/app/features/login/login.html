@@ -1,0 +1,27 @@
+<main>
+  <form [formGroup]="form" (ngSubmit)="submit()">
+    <header>
+      <h1>SkyFence</h1>
+      <p>Administración</p>
+    </header>
+
+    <div class="fields">
+      <label class="field">
+        Usuario
+        <input formControlName="username" autocomplete="username" autocapitalize="none" />
+      </label>
+      <label class="field">
+        Contraseña
+        <input type="password" formControlName="password" autocomplete="current-password" />
+      </label>
+
+      @if (error()) {
+        <p class="notice error" role="alert">{{ error() }}</p>
+      }
+
+      <button class="primary" type="submit" [disabled]="form.invalid || loading()">
+        {{ loading() ? 'Entrando…' : 'Entrar' }}
+      </button>
+    </div>
+  </form>
+</main>
