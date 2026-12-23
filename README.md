@@ -27,13 +27,14 @@ Sistema de monitorización de aeronaves que consume datos reales de [adsb.fi](ht
 | Servicio | URL |
 |----------|-----|
 | **Frontend** | https://sky-fence.vercel.app |
+| **Panel de administración** (solo cuentas `ADMIN`) | https://skyfence-admin.vercel.app |
 | **Backend API** | https://skyfence-backend.onrender.com |
 | **Swagger UI** | https://skyfence-backend.onrender.com/swagger-ui/index.html |
 | **Health check** | https://skyfence-backend.onrender.com/actuator/health |
 | **Grafana (métricas)** | https://skyfence-grafana.onrender.com/d/skyfence-backend/skyfence-backend |
 | **Prometheus** | https://skyfence-prometheus.onrender.com |
 
-> El backend en Render puede tardar ~30 s en responder si estuvo inactivo (free tier).
+> El backend en Render puede tardar entre 4 y 5 minutos en responder si estuvo inactivo (free tier).
 
 ---
 
