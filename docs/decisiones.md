@@ -34,7 +34,7 @@ Si detuviera el pipeline por fallos que aún no tienen arreglo, nadie podría ha
 
 ## El backend solo se mantiene despierto de día
 
-Render da 750 horas gratuitas al mes para todos los servicios. Mantener despiertos también Grafana y Prometheus supera esa cifra. Por la noche, la primera visita espera alrededor de un minuto.
+Render da 750 horas gratuitas al mes para todos los servicios. Mantener despiertos también Grafana y Prometheus supera esa cifra. Por la noche, la primera visita espera entre 4 y 5 minutos a que arranque el backend.
 
 ## Las copias de seguridad se restauran cada noche
 

@@ -1,7 +1,10 @@
 package com.skyfence.model;
 
 import jakarta.persistence.*;
-import java.time.LocalDateTime;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
+
+import java.time.Instant;
 
 @Entity
 @Table(name = "alerts")
@@ -18,8 +21,11 @@ public class Alert {
     private Double distanceKm;
     private String severity;
 
+    // Instant para que la API envíe la zona horaria (termina en Z) y cada navegador
+    // muestre su hora local. La columna sigue siendo TIMESTAMP, siempre en UTC.
+    @JdbcTypeCode(SqlTypes.TIMESTAMP)
     @Column(nullable = false)
-    private LocalDateTime detectedAt;
+    private Instant detectedAt;
 
     public Alert() {}
 
@@ -31,7 +37,7 @@ public class Alert {
         this.zoneType = zoneType;
         this.distanceKm = distanceKm;
         this.severity = severity;
-        this.detectedAt = LocalDateTime.now();
+        this.detectedAt = Instant.now();
     }
 
     public Long getId() { return id; }
@@ -46,8 +52,8 @@ public class Alert {
     public void setZoneType(String zoneType) { this.zoneType = zoneType; }
     public Double getDistanceKm() { return distanceKm; }
     public void setDistanceKm(Double distanceKm) { this.distanceKm = distanceKm; }
-    public LocalDateTime getDetectedAt() { return detectedAt; }
-    public void setDetectedAt(LocalDateTime detectedAt) { this.detectedAt = detectedAt; }
+    public Instant getDetectedAt() { return detectedAt; }
+    public void setDetectedAt(Instant detectedAt) { this.detectedAt = detectedAt; }
     public String getSeverity() { return severity; }
     public void setSeverity(String severity) { this.severity = severity; }
 }

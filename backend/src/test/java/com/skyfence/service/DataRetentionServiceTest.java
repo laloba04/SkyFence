@@ -10,6 +10,8 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDateTime;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -45,15 +47,16 @@ class DataRetentionServiceTest {
 
         service.purgeOldData();
 
-        ArgumentCaptor<LocalDateTime> alertCutoff = ArgumentCaptor.forClass(LocalDateTime.class);
+        ArgumentCaptor<Instant> alertCutoff = ArgumentCaptor.forClass(Instant.class);
         ArgumentCaptor<LocalDateTime> aircraftCutoff = ArgumentCaptor.forClass(LocalDateTime.class);
         verify(alertRepository).deleteByDetectedAtBefore(alertCutoff.capture());
         verify(aircraftRepository).deleteByLastSeenBefore(aircraftCutoff.capture());
 
-        LocalDateTime now = LocalDateTime.now();
-        assertTrue(alertCutoff.getValue().isAfter(now.minusDays(30).minusMinutes(1))
-                && alertCutoff.getValue().isBefore(now.minusDays(30).plusMinutes(1)),
+        Instant expectedAlertCutoff = Instant.now().minus(Duration.ofDays(30));
+        assertTrue(alertCutoff.getValue().isAfter(expectedAlertCutoff.minusSeconds(60))
+                && alertCutoff.getValue().isBefore(expectedAlertCutoff.plusSeconds(60)),
                 "el corte de alertas debe ser ~30 días atrás");
+        LocalDateTime now = LocalDateTime.now();
         assertTrue(aircraftCutoff.getValue().isAfter(now.minusDays(7).minusMinutes(1))
                 && aircraftCutoff.getValue().isBefore(now.minusDays(7).plusMinutes(1)),
                 "el corte de aeronaves debe ser ~7 días atrás");

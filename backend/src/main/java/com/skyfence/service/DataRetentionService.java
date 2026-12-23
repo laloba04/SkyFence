@@ -12,6 +12,8 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
@@ -57,7 +59,7 @@ public class DataRetentionService {
         MDC.put("requestId", "retention-" + UUID.randomUUID());
         try {
             long alerts = alertRepository.deleteByDetectedAtBefore(
-                    LocalDateTime.now().minusDays(alertRetentionDays));
+                    Instant.now().minus(Duration.ofDays(alertRetentionDays)));
             long aircraft = aircraftRepository.deleteByLastSeenBefore(
                     LocalDateTime.now().minusDays(aircraftRetentionDays));
             purgedAlerts.increment(alerts);
