@@ -41,8 +41,14 @@
 - **Causa:** al compilar para producción, Angular incrusta el CSS crítico y carga el resto con `media="print"`, que luego activa un script en línea. La CSP (`script-src 'self'`) bloquea ese script. En local no hay CSP, porque la pone `vercel.json`.
 - **Solución:** `inlineCritical: false` en `angular.json`. La hoja de estilos se carga con un `<link>` normal y no hace falta relajar la CSP con `'unsafe-inline'`.
 
+## Las alertas salían con una hora menos
+
+- **Qué pasaba:** una alerta de las 09:56 aparecía como 08:56 en los dos frontends.
+- **Causa:** `detectedAt` era un `LocalDateTime`, que no guarda la zona horaria. El servidor está en UTC y enviaba `08:56` sin decirlo; el navegador lo tomaba como hora local.
+- **Solución:** `Instant` en la entidad. La API envía la fecha terminada en `Z` y cada navegador la convierte a su hora. La columna no cambia, porque ya contenía horas UTC.
+- **Cómo se evita que vuelva:** `ApiContractTest.alertDatesIncludeTheTimeZone`.
+
 ## Pendiente
 
-- Las fechas de las alertas no llevan zona horaria: se muestran con la hora del servidor.
 - Comprobar en producción qué IP usa el rate limiting detrás del proxy de Render.
 - El token dura 24 horas y no se puede revocar (issue #46).

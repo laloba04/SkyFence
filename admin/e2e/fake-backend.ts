@@ -110,7 +110,7 @@ export async function fakeBackend(page: Page, role: 'ADMIN' | 'OPERATOR' = 'ADMI
         zoneType: zone.type,
         distanceKm: zone.radiusKm / 4,
         severity: 'HIGH',
-        detectedAt: '2026-12-22T19:30:00',
+        detectedAt: '2026-12-22T19:30:00Z',
       };
       alerts.unshift(alert);
       socket?.send(
