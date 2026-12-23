@@ -13,6 +13,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.dao.DataAccessException;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.web.reactive.function.client.WebClient;
@@ -22,6 +23,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Supplier;
 
 @Service
@@ -40,6 +42,7 @@ public class FlightDataService {
 
     volatile List<Aircraft> cachedAircraft = new ArrayList<>();
     volatile long lastFetchTime = 0;
+    private final ReentrantLock refreshLock = new ReentrantLock();
 
     // Permite apagar el polling de adsb.fi cuando la fuente de datos es MQTT
     @Value("${flightdata.api.enabled:true}")
@@ -88,13 +91,32 @@ public class FlightDataService {
         }
     }
 
-    @SuppressWarnings("unchecked")
     public List<Aircraft> fetchLiveAircraft() {
-        long now = System.currentTimeMillis();
-        if (now - lastFetchTime < CACHE_TTL_MS && !cachedAircraft.isEmpty()) {
+        if (isCacheFresh()) {
             return cachedAircraft;
         }
+        // Llaman a la vez el scheduler y las peticiones web. Solo una actualiza; el resto
+        // usa los datos que ya hay, o espera si todavía no hay ninguno.
+        if (!refreshLock.tryLock()) {
+            if (!cachedAircraft.isEmpty()) {
+                return cachedAircraft;
+            }
+            refreshLock.lock();
+        }
+        try {
+            // Puede haberse actualizado mientras esperaba
+            return isCacheFresh() ? cachedAircraft : refresh();
+        } finally {
+            refreshLock.unlock();
+        }
+    }
 
+    private boolean isCacheFresh() {
+        return System.currentTimeMillis() - lastFetchTime < CACHE_TTL_MS && !cachedAircraft.isEmpty();
+    }
+
+    private List<Aircraft> refresh() {
+        long now = System.currentTimeMillis();
         Supplier<Map<String, Object>> resilientCall = CircuitBreaker.decorateSupplier(
                 circuitBreaker,
                 Retry.decorateSupplier(retry, this::fetchFromApi));
@@ -157,9 +179,14 @@ public class FlightDataService {
             }
         }
         log.info("ADSB.fi: {} aeronaves obtenidas sobre España", list.size());
-        aircraftService.upsertAll(list);
         cachedAircraft = list;
         lastFetchTime = fetchTime;
+        try {
+            aircraftService.upsertAll(list);
+        } catch (DataAccessException e) {
+            // Los datos recibidos son válidos: que falle la base de datos no es un fallo de adsb.fi
+            log.error("No se han podido guardar las aeronaves en la base de datos: {}", e.getMessage());
+        }
         return list;
     }
 

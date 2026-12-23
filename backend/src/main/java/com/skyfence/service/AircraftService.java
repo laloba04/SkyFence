@@ -6,6 +6,7 @@ import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -33,7 +34,10 @@ public class AircraftService {
         // Deduplicar por ICAO: adsb.fi puede devolver el mismo hex más de una vez
         Map<String, Aircraft> incomingMap = new LinkedHashMap<>();
         for (Aircraft a : incoming) incomingMap.putIfAbsent(a.getIcao24(), a);
+        // Siempre en el mismo orden: dos transacciones que bloquean las mismas filas en
+        // orden distinto se esperan la una a la otra y PostgreSQL aborta una (deadlock)
         List<Aircraft> unique = new ArrayList<>(incomingMap.values());
+        unique.sort(Comparator.comparing(Aircraft::getIcao24));
 
         List<String> icaos = unique.stream().map(Aircraft::getIcao24).collect(Collectors.toList());
         Map<String, Aircraft> existing = aircraftRepository.findByIcao24In(icaos).stream()

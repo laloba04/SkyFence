@@ -9,13 +9,20 @@ import io.github.resilience4j.retry.RetryRegistry;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.dao.CannotAcquireLockException;
 
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.mock;
 
 class FlightDataResilienceTest {
 
@@ -149,5 +156,60 @@ class FlightDataResilienceTest {
         service.fetchLiveAircraft();
 
         assertTrue(callCount.get() > callsBeforeProbe, "Debe permitir llamada de sondeo en HALF_OPEN");
+    }
+
+    private static final Map<String, Object> ONE_AIRCRAFT =
+            Map.of("aircraft", List.of(Map.of("hex", "abc123", "flight", "IBE001", "lat", 40.0, "lon", -3.0)));
+
+    @Test
+    void whileOneThreadRefreshes_othersUseCacheWithoutCallingApi() throws Exception {
+        CountDownLatch refreshing = new CountDownLatch(1);
+        CountDownLatch finish = new CountDownLatch(1);
+        AtomicInteger callCount = new AtomicInteger(0);
+
+        FlightDataService service = new FlightDataService(
+                "http://localhost", null, null, mock(AircraftService.class),
+                retryRegistry, circuitBreakerRegistry, new SimpleMeterRegistry()) {
+            @Override
+            protected Map<String, Object> fetchFromApi() {
+                callCount.incrementAndGet();
+                refreshing.countDown();
+                try {
+                    finish.await(5, TimeUnit.SECONDS);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+                return ONE_AIRCRAFT;
+            }
+        };
+        List<Aircraft> previous = List.of(
+                new Aircraft("OLD001", "VLG002", "Spain", 41.0, 2.0, 9000.0, 270.0, false));
+        service.cachedAircraft = previous;
+
+        CompletableFuture<List<Aircraft>> scheduler = CompletableFuture.supplyAsync(service::fetchLiveAircraft);
+        assertTrue(refreshing.await(5, TimeUnit.SECONDS));
+
+        assertSame(previous, service.fetchLiveAircraft());
+
+        finish.countDown();
+        assertEquals("abc123", scheduler.get(5, TimeUnit.SECONDS).get(0).getIcao24());
+        assertEquals(1, callCount.get());
+    }
+
+    @Test
+    void whenDatabaseFails_returnsFreshDataAnyway() {
+        AircraftService aircraftService = mock(AircraftService.class);
+        doThrow(new CannotAcquireLockException("deadlock detected")).when(aircraftService).upsertAll(any());
+
+        FlightDataService service = new FlightDataService(
+                "http://localhost", null, null, aircraftService,
+                retryRegistry, circuitBreakerRegistry, new SimpleMeterRegistry()) {
+            @Override
+            protected Map<String, Object> fetchFromApi() {
+                return ONE_AIRCRAFT;
+            }
+        };
+
+        assertEquals("IBE001", service.fetchLiveAircraft().get(0).getCallsign());
     }
 }
