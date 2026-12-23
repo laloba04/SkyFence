@@ -85,7 +85,7 @@ Cada push y PR a `main` dispara:
 | **CodeQL** | `codeql.yml` | SAST — vulnerabilidades Java y riesgos de inyección |
 | **SonarCloud** | `sonar.yml` | Calidad, security hotspots y cobertura (omitido en PRs de Dependabot, que no reciben secrets) |
 | **npm audit** | `ci.yml` | Vulnerabilidades de dependencias del frontend (SCA); una alta o crítica detiene el pipeline |
-| **Trivy** | `ci.yml` | Vulnerabilidades críticas con parche disponible en las imágenes Docker; detiene el pipeline antes de publicarlas |
+| **Trivy** | `ci.yml` | Vulnerabilidades críticas con parche disponible en las imágenes Docker; detiene el pipeline antes de publicarlas. Las excepciones, con motivo y fecha de caducidad, están en `.trivyignore` |
 | **Dependabot** | `dependabot.yml` | Actualizaciones semanales de Maven, npm y GitHub Actions |
 
 ### Escaneo local de secretos
