@@ -1,0 +1,117 @@
+name: Copia de seguridad
+
+# Cada noche: copia cifrada de la base de datos de producción y restauración de esa
+# misma copia en un PostgreSQL vacío. Solo se guarda si se ha podido restaurar.
+# El repositorio es público y sus artefactos se pueden descargar: por eso va cifrada.
+on:
+  schedule:
+    - cron: '17 2 * * *' # UTC
+  workflow_dispatch:
+  pull_request: # con una base de datos de prueba, sin secretos
+    paths:
+      - '.github/workflows/backup.yml'
+      - 'scripts/backup-db.sh'
+      - 'scripts/restore-db.sh'
+      - 'backend/src/main/resources/db/migration/**'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backup-${{ github.ref }}
+
+jobs:
+  backup:
+    name: Copiar, cifrar y restaurar
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_PASSWORD: solo-para-esta-prueba
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      LOCAL_URL: postgresql://postgres:solo-para-esta-prueba@localhost:5432
+    steps:
+      - uses: actions/checkout@v7
+
+      # pg_dump no puede copiar un servidor más nuevo que él; el 18 copia el 18 y los anteriores
+      - name: Instalar el cliente de PostgreSQL 18
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq postgresql-common
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -yq postgresql-client-18
+          echo "/usr/lib/postgresql/18/bin" >> "$GITHUB_PATH"
+
+      - name: Preparar los datos de prueba (solo en PR)
+        if: github.event_name == 'pull_request'
+        run: |
+          psql "$LOCAL_URL/postgres" -c 'create database origen'
+          for f in $(ls backend/src/main/resources/db/migration/V*.sql | sort -V); do
+            psql "$LOCAL_URL/origen" -v ON_ERROR_STOP=1 -q -f "$f"
+          done
+          psql "$LOCAL_URL/origen" -v ON_ERROR_STOP=1 -q \
+            -c "insert into users (username, password, role) values ('prueba', 'x', 'OPERATOR')" \
+            -c "create table flyway_schema_history as select 1 as installed_rank"
+          {
+            echo "DATABASE_URL=$LOCAL_URL/origen"
+            echo "BACKUP_PASSPHRASE=clave-de-prueba"
+          } >> "$GITHUB_ENV"
+
+      - name: Leer los secretos (producción)
+        if: github.event_name != 'pull_request'
+        env:
+          DB: ${{ secrets.BACKUP_DATABASE_URL }}
+          PASS: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          if [[ -z "$DB" || -z "$PASS" ]]; then
+            echo "::error::Faltan los secretos BACKUP_DATABASE_URL o BACKUP_PASSPHRASE (ver docs/copias-de-seguridad.md)"
+            exit 1
+          fi
+          {
+            echo "DATABASE_URL=$DB"
+            echo "BACKUP_PASSPHRASE=$PASS"
+          } >> "$GITHUB_ENV"
+
+      - name: Copiar y cifrar
+        run: |
+          file="skyfence-$(date -u +%Y-%m-%d-%H%M).dump.gpg"
+          scripts/backup-db.sh "$file"
+          echo "BACKUP_FILE=$file" >> "$GITHUB_ENV"
+
+      - name: Restaurar la copia en una base de datos vacía
+        run: |
+          psql "$LOCAL_URL/postgres" -c 'create database restaurada'
+          TARGET_URL="$LOCAL_URL/restaurada" scripts/restore-db.sh "$BACKUP_FILE"
+
+      - name: Guardar la copia
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ env.BACKUP_FILE }}
+          path: ${{ env.BACKUP_FILE }}
+          retention-days: 30
+          if-no-files-found: error
+
+  avisar:
+    name: Abrir un issue si la copia falla
+    needs: backup
+    if: failure() && github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    permissions:
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - run: |
+          gh label create backup --color D93F0B --description "Fallo de la copia de seguridad" 2>/dev/null || true
+          # Como mucho un aviso abierto, para no crear uno cada noche
+          if [[ -z "$(gh issue list --label backup --state open --json number --jq '.[].number')" ]]; then
+            gh issue create --label backup --title "La copia de seguridad ha fallado" --body "Registro: $RUN_URL"
+          fi

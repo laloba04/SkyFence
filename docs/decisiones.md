@@ -35,3 +35,7 @@ Si detuviera el pipeline por fallos que aún no tienen arreglo, nadie podría ha
 ## El backend solo se mantiene despierto de día
 
 Render da 750 horas gratuitas al mes para todos los servicios. Mantener despiertos también Grafana y Prometheus supera esa cifra. Por la noche, la primera visita espera entre 4 y 5 minutos a que arranque el backend.
+
+## Las copias de seguridad se restauran cada noche
+
+Una copia que nunca se ha restaurado puede no servir. El workflow la restaura en un PostgreSQL vacío y solo entonces la guarda. Va cifrada porque el repositorio es público. A cambio, si se pierde la contraseña de cifrado, las copias no se pueden abrir. Detalles en [copias-de-seguridad.md](copias-de-seguridad.md).
