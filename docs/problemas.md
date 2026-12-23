@@ -37,7 +37,6 @@
 
 ## Pendiente
 
-- El botón «Añadir zona» de React sigue desactivado al llegar a 3 zonas, también para administradores. Se crean desde el panel.
 - Las fechas de las alertas no llevan zona horaria: se muestran con la hora del servidor.
 - Comprobar en producción qué IP usa el rate limiting detrás del proxy de Render.
 - El token dura 24 horas y no se puede revocar (issue #46).
