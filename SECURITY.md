@@ -58,7 +58,7 @@ Riesgo aceptado y documentado: `health` con `show-details=always` revela el esta
 |---------|-----|------|
 | Logs | Consola legible, nivel DEBUG | JSON (Logstash encoder), nivel WARN/INFO |
 | Esquema BD | `ddl-auto=update` | `ddl-auto=validate` |
-| CORS | Solo `localhost:3000/5173` | Solo `https://sky-fence.vercel.app` |
+| CORS | Solo `localhost:3000/4200/5173` | Solo los orígenes de `CORS_ALLOWED_ORIGINS`: `https://sky-fence.vercel.app` y `https://skyfence-admin.vercel.app` |
 | HSTS | No aplica (http) | Activo tras el proxy TLS de Render |
 
 ## Gestión de secretos
