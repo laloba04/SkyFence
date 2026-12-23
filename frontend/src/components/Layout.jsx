@@ -32,7 +32,10 @@ export default function Layout() {
     ...(isAdmin ? [{ name: 'Usuarios y Control', path: '/users', icon: Users }] : []),
   ];
 
+  // Los planes son de los operadores: a los administradores no se les aplican
   const isPro = user?.subscriptionStatus === 'PRO';
+  const planLabel = isAdmin ? 'ADMIN' : isPro ? 'PRO' : 'FREE';
+  const highlighted = isAdmin || isPro;
 
   const handleLogout = () => {
     clearAuth();
@@ -87,13 +90,13 @@ export default function Layout() {
           {/* Plan badge */}
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between',
                         padding: '10px 12px', marginBottom: '8px', borderRadius: '8px',
-                        background: isPro ? 'rgba(59,130,246,0.12)' : 'rgba(107,114,128,0.12)' }}>
+                        background: highlighted ? 'rgba(59,130,246,0.12)' : 'rgba(107,114,128,0.12)' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
               <span style={{ fontSize: '11px', fontWeight: 700, letterSpacing: '0.05em',
                              padding: '2px 8px', borderRadius: 9999,
-                             background: isPro ? '#3b82f6' : '#4b5563',
+                             background: highlighted ? '#3b82f6' : '#4b5563',
                              color: 'white' }}>
-                {isPro ? 'PRO' : 'FREE'}
+                {planLabel}
               </span>
               <span style={{ fontSize: '12px', color: '#9ca3af' }}>
                 {user?.username}
@@ -101,7 +104,7 @@ export default function Layout() {
             </div>
           </div>
 
-          {!isPro && (
+          {!isAdmin && !isPro && (
             <button onClick={handleUpgrade}
               style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center',
                        gap: '8px', padding: '10px 16px', marginBottom: '8px', borderRadius: '8px',
