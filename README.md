@@ -453,6 +453,10 @@ Además del stack local, Grafana y Prometheus están desplegados en Render (free
 - El dashboard se embebe en la vista **Salud del Sistema** del frontend vía `VITE_GRAFANA_URL`.
 - El workflow `.github/workflows/keep-alive.yml` mantiene despierto **solo el backend**, de 7:00 a 22:00 en invierno. Render da 750 horas gratuitas al mes para todos los servicios y los suspende al agotarlas, así que Grafana y Prometheus se duermen y arrancan al abrir su enlace (alrededor de un minuto). A cambio, en producción no se guarda un histórico continuo de métricas; en local sí.
 
+### Copias de seguridad
+
+Una copia diaria y cifrada de la base de datos, que se restaura en cada ejecución para comprobar que sirve. Configuración y restauración en [docs/copias-de-seguridad.md](docs/copias-de-seguridad.md).
+
 ### Integración MQTT para sensores IoT
 
 Además del polling a adsb.fi, el backend puede recibir posiciones de aeronaves publicadas por **sensores IoT vía MQTT** (Eclipse Paho). Cada mensaje pasa por el mismo pipeline que la API: upsert de la aeronave → geofencing → alerta en tiempo real.
