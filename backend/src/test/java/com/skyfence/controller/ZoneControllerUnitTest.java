@@ -13,6 +13,8 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.ResponseEntity;
 
+import java.util.Optional;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
@@ -82,5 +84,38 @@ class ZoneControllerUnitTest {
 
         assertEquals(200, result.getStatusCode().value());
         verify(zoneRepository).save(any());
+    }
+
+    @Test
+    void create_freeAdminAboveLimit_returns200() {
+        User admin = new User("admin", "pwd", Role.ADMIN);
+        when(zoneRepository.save(any())).thenReturn(zone());
+
+        ResponseEntity<?> result = controller.create(request(), admin);
+
+        assertEquals(200, result.getStatusCode().value());
+        verify(zoneRepository, never()).count();
+    }
+
+    @Test
+    void update_existingZone_savesNewValues() {
+        RestrictedZone existing = new RestrictedZone("Antigua", "MILITARY", 1.0, 1.0, 1.0);
+        when(zoneRepository.findById(7L)).thenReturn(Optional.of(existing));
+        when(zoneRepository.save(existing)).thenReturn(existing);
+
+        ResponseEntity<RestrictedZone> result = controller.update(7L, request());
+
+        assertEquals(200, result.getStatusCode().value());
+        assertEquals("Test", existing.getName());
+        assertEquals("AIRPORT", existing.getType());
+        assertEquals(2.0, existing.getRadiusKm());
+    }
+
+    @Test
+    void update_unknownZone_returns404() {
+        when(zoneRepository.findById(99L)).thenReturn(Optional.empty());
+
+        assertEquals(404, controller.update(99L, request()).getStatusCode().value());
+        verify(zoneRepository, never()).save(any());
     }
 }

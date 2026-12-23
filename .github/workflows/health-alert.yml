@@ -1,16 +1,14 @@
 name: Health check y alertas
 
-# Vigila la producción cada 15 min y notifica sin necesitar Alertmanager
-# (el free tier de Render no da para otro servicio):
-#   1. Comprueba backend, frontend, Grafana y Prometheus.
-#   2. Consulta en Prometheus las alertas "firing" de monitoring/alerts.yml.
-#   3. Si hay caída o alerta crítica, abre UN issue con la etiqueta "outage"
+# Vigila la producción de día y notifica sin necesitar Alertmanager:
+#   1. Comprueba backend y frontend. No llama a Grafana ni a Prometheus: cada
+#      consulta los despertaría y gastaría las horas gratuitas de Render.
+#   2. Si hay caída, abre UN issue con la etiqueta "outage"
 #      (GitHub avisa por correo) y lo cierra solo cuando todo se recupera.
-# Anti-spam: nunca hay más de un issue de caída abierto; los warnings solo
-# se registran en el log del workflow.
+# Anti-spam: nunca hay más de un issue de caída abierto.
 on:
   schedule:
-    - cron: '*/15 * * * *'
+    - cron: '*/15 6-20 * * *' # mismo horario que keep-alive.yml
   workflow_dispatch:
 
 permissions:
@@ -26,7 +24,6 @@ jobs:
       - name: Comprobar servicios y gestionar issue de caída
         run: |
           problemas=""
-          avisos=""
 
           check() { curl -s -o /dev/null -w "%{http_code}" --max-time 90 "$1" 2>/dev/null || echo 000; }
 
@@ -43,22 +40,6 @@ jobs:
           code=$(check https://sky-fence.vercel.app)
           [ "$code" != "200" ] && problemas="$problemas- ❌ **Frontend** caído (HTTP $code)\n"
 
-          code=$(check https://skyfence-grafana.onrender.com/api/health)
-          [ "$code" != "200" ] && problemas="$problemas- ❌ **Grafana** caído (HTTP $code)\n"
-
-          code=$(check https://skyfence-prometheus.onrender.com/-/healthy)
-          if [ "$code" != "200" ]; then
-            problemas="$problemas- ❌ **Prometheus** caído (HTTP $code)\n"
-          else
-            json=$(curl -s --max-time 60 https://skyfence-prometheus.onrender.com/api/v1/alerts || echo '{}')
-            criticas=$(echo "$json" | jq -r '[.data.alerts[]? | select(.state=="firing" and .labels.severity=="critical") | .labels.alertname] | unique | join(", ")')
-            warnings=$(echo "$json" | jq -r '[.data.alerts[]? | select(.state=="firing" and .labels.severity=="warning") | .labels.alertname] | unique | join(", ")')
-            [ -n "$criticas" ] && problemas="$problemas- 🔥 **Alertas críticas** en Prometheus: $criticas\n"
-            [ -n "$warnings" ] && avisos="$avisos- ⚠️ Alertas warning en Prometheus: $warnings\n"
-          fi
-
-          [ -n "$avisos" ] && printf "Avisos (no abren issue):\n%b" "$avisos"
-
           abierto=$(gh issue list -R "$REPO" --label outage --state open --json number --jq '.[0].number // empty')
 
           if [ -n "$problemas" ]; then
@@ -70,7 +51,6 @@ jobs:
                 echo "El health check automático ha detectado problemas:"
                 echo ""
                 printf "%b" "$problemas"
-                printf "%b" "$avisos"
                 echo ""
                 echo "**Enlaces útiles:**"
                 echo "- [Alertas en Prometheus](https://skyfence-prometheus.onrender.com/alerts)"

@@ -1,0 +1,10 @@
+# Fallos de Spring Framework 6.2 sin parche gratuito: la corrección abierta está
+# en Spring 7, que exige migrar a Spring Boot 4. SkyFence no usa las funciones
+# afectadas. Caducan para obligar a revisarlos (ver SECURITY.md).
+
+# XsltView: no se usan vistas XSLT
+CVE-2026-47884 exp:2027-03-31
+# Fragmentos de vista por Server-Sent Events: el tiempo real va por WebSocket
+CVE-2026-47890 exp:2027-03-31
+# Endpoints funcionales de WebFlux: solo se usa WebClient
+CVE-2026-47892 exp:2027-03-31

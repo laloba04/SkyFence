@@ -55,11 +55,38 @@ jobs:
       - name: Audit dependencies (SCA)
         working-directory: frontend
         run: npm audit --audit-level=high
-        continue-on-error: true
+
+  # Se ejecuta también en los PR: una imagen con un fallo crítico corregible
+  # no llega a main ni a desplegarse.
+  image-scan:
+    name: Docker – Trivy (${{ matrix.image }})
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        image: [backend, frontend]
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Build image
+        run: docker build -t skyfence-${{ matrix.image }}:scan ./${{ matrix.image }}
+
+      # Fijada por SHA y no por etiqueta: en marzo de 2026 reescribieron las
+      # etiquetas de esta action con código malicioso (GHSA-69fq-xp46-6x23).
+      - name: Scan image
+        uses: aquasecurity/trivy-action@57a97c7e7821a5776cebc9bb87c984fa69cba8f1 # v0.35.0
+        with:
+          image-ref: skyfence-${{ matrix.image }}:scan
+          scanners: vuln
+          severity: CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'
 
   docker-build-push:
     name: Docker – Build & Push (GHCR)
-    needs: [backend-tests, frontend-build]
+    needs: [backend-tests, frontend-build, image-scan]
     runs-on: ubuntu-latest
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     permissions:
@@ -80,14 +107,18 @@ jobs:
         with:
           context: ./backend
           push: true
-          tags: ghcr.io/laloba04/skyfence-backend:latest
+          tags: |
+            ghcr.io/laloba04/skyfence-backend:latest
+            ghcr.io/laloba04/skyfence-backend:${{ github.sha }}
 
       - name: Build and push frontend image
         uses: docker/build-push-action@v7
         with:
           context: ./frontend
           push: true
-          tags: ghcr.io/laloba04/skyfence-frontend:latest
+          tags: |
+            ghcr.io/laloba04/skyfence-frontend:latest
+            ghcr.io/laloba04/skyfence-frontend:${{ github.sha }}
 
   deploy-render:
     name: Deploy – Render (staging)

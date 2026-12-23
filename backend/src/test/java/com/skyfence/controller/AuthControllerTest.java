@@ -7,6 +7,7 @@ import com.skyfence.repository.UserRepository;
 import com.skyfence.security.JwtService;
 import com.skyfence.security.UserDetailsServiceImpl;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.security.servlet.SecurityAutoConfiguration;
 import org.springframework.boot.autoconfigure.security.servlet.UserDetailsServiceAutoConfiguration;
@@ -23,6 +24,9 @@ import org.springframework.test.web.servlet.MockMvc;
 import java.util.Map;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -110,29 +114,39 @@ class AuthControllerTest {
     }
 
     @Test
-    void register_invalidRole_returns400() throws Exception {
-        when(userRepository.existsByUsername("newuser")).thenReturn(false);
-        when(userRepository.existsByEmail("new@example.com")).thenReturn(false);
-
-        mockMvc.perform(post("/api/auth/register")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(
-                                Map.of("username", "newuser", "email", "new@example.com", "password", "mock-input", "role", "INVALID_ROLE"))))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.error").value("Invalid role"));
-    }
-
-    @Test
-    void register_nullRole_defaultsToOperator() throws Exception {
-        when(userRepository.existsByUsername("newuser")).thenReturn(false);
-        when(userRepository.existsByEmail("new@example.com")).thenReturn(false);
+    void register_requestingAdminRole_createsOperator() throws Exception {
         when(passwordEncoder.encode(any())).thenReturn("encodedPwd");
 
         mockMvc.perform(post("/api/auth/register")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(
-                                Map.of("username", "newuser", "email", "new@example.com", "password", "mock-input"))))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.message").value("User registered successfully"));
+                                Map.of("username", "intruder", "email", "intruder@example.com", "password", "mock-input", "role", "ADMIN"))))
+                .andExpect(status().isOk());
+
+        ArgumentCaptor<User> saved = ArgumentCaptor.forClass(User.class);
+        verify(userRepository).save(saved.capture());
+        assertEquals(Role.OPERATOR, saved.getValue().getRole());
+    }
+
+    @Test
+    void register_shortPassword_returns400() throws Exception {
+        mockMvc.perform(post("/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(
+                                Map.of("username", "newuser", "email", "new@example.com", "password", "short"))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("Password must be between 8 and 72 characters"));
+
+        verify(userRepository, never()).save(any());
+    }
+
+    @Test
+    void register_withoutEmail_returns400() throws Exception {
+        mockMvc.perform(post("/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(
+                                Map.of("username", "newuser", "password", "mock-input"))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("Email is required"));
     }
 }

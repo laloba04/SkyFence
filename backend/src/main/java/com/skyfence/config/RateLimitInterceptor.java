@@ -56,7 +56,8 @@ public class RateLimitInterceptor extends OncePerRequestFilter {
         String method = request.getMethod();
 
         Bucket bucket;
-        if ("POST".equalsIgnoreCase(method) || "PUT".equalsIgnoreCase(method) || "DELETE".equalsIgnoreCase(method)) {
+        if ("POST".equalsIgnoreCase(method) || "PUT".equalsIgnoreCase(method)
+                || "PATCH".equalsIgnoreCase(method) || "DELETE".equalsIgnoreCase(method)) {
             bucket = writeBuckets.computeIfAbsent(ip, k -> createNewWriteBucket());
         } else {
             bucket = readBuckets.computeIfAbsent(ip, k -> createNewReadBucket());
