@@ -12,6 +12,7 @@ import org.springframework.test.context.ActiveProfiles;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -60,5 +61,17 @@ class AircraftServiceTest {
         when(aircraftRepository.findByOnGroundFalse()).thenReturn(List.of());
 
         assertTrue(aircraftService.getAircraftInFlight().isEmpty());
+    }
+
+    @Test
+    void upsertAll_savesInIcaoOrder_soConcurrentUpdatesCannotDeadlock() {
+        Aircraft c = new Aircraft("ccc", "C", "Spain", 40.0, -3.0, 1.0, 1.0, false);
+        Aircraft a = new Aircraft("aaa", "A", "Spain", 40.0, -3.0, 1.0, 1.0, false);
+        Aircraft b = new Aircraft("bbb", "B", "Spain", 40.0, -3.0, 1.0, 1.0, false);
+        when(aircraftRepository.findByIcao24In(any())).thenReturn(List.of());
+
+        aircraftService.upsertAll(List.of(c, a, b));
+
+        verify(aircraftRepository).saveAll(List.of(a, b, c));
     }
 }
