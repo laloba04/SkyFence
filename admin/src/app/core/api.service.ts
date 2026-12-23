@@ -59,7 +59,7 @@ export class ApiService {
 export function describeError(error: HttpErrorResponse, action: string): string {
   switch (error.status) {
     case 0:
-      return `${action}: el servidor no responde. Si estaba dormido tarda alrededor de un minuto en arrancar; vuelve a intentarlo.`;
+      return `${action}: el servidor no responde. Si estaba dormido tarda unos 5 minutos en arrancar; vuelve a intentarlo.`;
     case 403:
       return `${action}: tu cuenta no tiene permiso.`;
     case 404:

@@ -279,6 +279,13 @@ Un job diario (4:00) purga los datos antiguos para que la BD del free tier (1 GB
 
 Documentación interactiva disponible en `http://localhost:8080/swagger-ui.html`.
 
+Para probar los endpoints protegidos desde Swagger:
+
+1. Ejecuta `POST /api/auth/login` con tu usuario y copia el `token` de la respuesta.
+2. Pulsa **Authorize**, pega el token (sin escribir `Bearer`) y confirma.
+
+Sin token, esos endpoints responden `401`.
+
 | Método | Endpoint | Descripción |
 |--------|----------|-------------|
 | `GET` | `/api/aircraft` | Aeronaves persistidas en BD |

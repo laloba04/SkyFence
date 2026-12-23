@@ -6,12 +6,17 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
+import java.time.Duration;
+import java.time.Instant;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * El resto de tests usa H2 sin Flyway, así que no detectaría una migración rota.
@@ -35,6 +40,7 @@ class PostgresMigrationTest {
 
     @Autowired RestrictedZoneRepository zoneRepository;
     @Autowired AlertRepository alertRepository;
+    @Autowired JdbcTemplate jdbc;
 
     @Test
     void migrationsCreateTheInitialZones() {
@@ -48,5 +54,19 @@ class PostgresMigrationTest {
         assertEquals(1, alertRepository
                 .findBySeverityOrderByDetectedAtDesc("HIGH", PageRequest.of(0, 10))
                 .getTotalElements());
+    }
+
+    @Test
+    void alertDatesAreStoredInUtcAndReadBackUnchanged() {
+        Alert saved = alertRepository.save(
+                new Alert("utc001", "TESTUTC", "Aeropuerto Bilbao", "AIRPORT", 1.2, "MEDIUM"));
+
+        Boolean storedInUtc = jdbc.queryForObject(
+                "select abs(extract(epoch from detected_at - (now() at time zone 'UTC'))) < 60 from alerts where id = ?",
+                Boolean.class, saved.getId());
+        assertTrue(storedInUtc);
+
+        Instant read = alertRepository.findById(saved.getId()).orElseThrow().getDetectedAt();
+        assertTrue(Duration.between(saved.getDetectedAt(), read).abs().toMillis() < 1);
     }
 }
