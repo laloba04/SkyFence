@@ -1,0 +1,116 @@
+<div class="page-head">
+  <h1>Zonas restringidas</h1>
+  <button type="button" (click)="load()" [disabled]="loading()">Actualizar</button>
+</div>
+
+@if (error()) {
+  <p class="notice error" role="alert">{{ error() }}</p>
+}
+@if (notice()) {
+  <p class="notice" role="status">{{ notice() }}</p>
+}
+
+<div class="layout">
+  <form [formGroup]="form" (ngSubmit)="save()">
+    <h2>{{ editing() ? 'Editar zona' : 'Nueva zona' }}</h2>
+
+    <label class="field">
+      Nombre
+      <input #nameInput formControlName="name" [attr.aria-invalid]="invalid('name')" />
+      @if (invalid('name')) {
+        <small>Escribe un nombre de hasta 100 caracteres.</small>
+      }
+    </label>
+
+    <label class="field">
+      Tipo
+      <select formControlName="type">
+        @for (type of types; track type) {
+          <option [value]="type">{{ typeLabels[type] }}</option>
+        }
+      </select>
+    </label>
+
+    <div class="pair">
+      <label class="field">
+        Latitud
+        <input
+          type="number"
+          step="any"
+          formControlName="latitude"
+          [attr.aria-invalid]="invalid('latitude')"
+        />
+        @if (invalid('latitude')) {
+          <small>Entre -90 y 90.</small>
+        }
+      </label>
+      <label class="field">
+        Longitud
+        <input
+          type="number"
+          step="any"
+          formControlName="longitude"
+          [attr.aria-invalid]="invalid('longitude')"
+        />
+        @if (invalid('longitude')) {
+          <small>Entre -180 y 180.</small>
+        }
+      </label>
+    </div>
+
+    <label class="field">
+      Radio (km)
+      <input
+        type="number"
+        step="any"
+        formControlName="radiusKm"
+        [attr.aria-invalid]="invalid('radiusKm')"
+      />
+      @if (invalid('radiusKm')) {
+        <small>Entre 0,1 y 100 km.</small>
+      }
+    </label>
+
+    <div class="actions">
+      <button class="primary" type="submit" [disabled]="saving()">
+        {{ editing() ? 'Guardar cambios' : 'Crear zona' }}
+      </button>
+      @if (editing()) {
+        <button type="button" (click)="cancelEdit()">Cancelar</button>
+      }
+    </div>
+  </form>
+
+  <section aria-label="Lista de zonas">
+    @if (loading()) {
+      <p class="empty">Cargando zonas…</p>
+    } @else if (!zones().length && !error()) {
+      <p class="empty">Todavía no hay zonas. Crea la primera con el formulario.</p>
+    }
+
+    <ul class="strips">
+      @for (zone of zones(); track zone.id) {
+        <li class="strip" [attr.data-kind]="zone.type" [class.selected]="editing()?.id === zone.id">
+          <div class="cell main">
+            <strong>{{ zone.name }}</strong>
+            <span>{{ typeLabels[zone.type] }}</span>
+          </div>
+          <div class="cell data">
+            {{ zone.latitude | number: '1.4-4' }}<br />{{ zone.longitude | number: '1.4-4' }}
+          </div>
+          <div class="cell data">{{ zone.radiusKm }} km</div>
+          <div class="cell buttons">
+            @if (confirming() === zone.id) {
+              <button class="danger" type="button" (click)="remove(zone)">Sí, eliminar</button>
+              <button type="button" (click)="confirming.set(null)">Cancelar</button>
+            } @else {
+              <button type="button" (click)="simulate(zone)">Simular</button>
+              <button type="button" (click)="edit(zone)">Editar</button>
+              <button type="button" (click)="confirming.set(zone.id)">Eliminar</button>
+            }
+          </div>
+        </li>
+      }
+    </ul>
+  </section>
+</div>

@@ -1,0 +1,110 @@
+<div class="page-head">
+  <h1>Alertas</h1>
+</div>
+
+<section aria-labelledby="live-title">
+  <h2 id="live-title">En directo</h2>
+  <div aria-live="polite">
+    @if (live.alerts().length) {
+      <ul class="strips">
+        @for (alert of live.alerts(); track alert.id) {
+          <li class="strip" [attr.data-kind]="alert.severity">
+            <div class="cell main">
+              <strong>{{ alert.aircraftCallsign || alert.aircraftIcao }}</strong>
+              <span>{{ alert.zoneName }}</span>
+            </div>
+            <div class="cell data">{{ alert.severity === 'HIGH' ? 'Alta' : 'Media' }}</div>
+            <div class="cell data">{{ alert.distanceKm }} km</div>
+            <div class="cell data">{{ alert.detectedAt | date: 'HH:mm:ss' }}</div>
+          </li>
+        }
+      </ul>
+    } @else {
+      <p class="empty">
+        Aquí aparecen las intrusiones según ocurren. Puedes probarlo con «Simular» en una zona.
+      </p>
+    }
+  </div>
+</section>
+
+<section aria-labelledby="history-title">
+  <div class="filters">
+    <h2 id="history-title">Histórico</h2>
+    <label>
+      Severidad
+      <select [value]="severity()" (change)="filterBySeverity($any($event.target).value)">
+        <option value="">Todas</option>
+        <option value="HIGH">Alta</option>
+        <option value="MEDIUM">Media</option>
+      </select>
+    </label>
+    <label>
+      Periodo
+      <select (change)="filterByHours($any($event.target).value)">
+        <option value="">Todo</option>
+        <option value="1">Última hora</option>
+        <option value="24">Últimas 24 horas</option>
+        <option value="168">Últimos 7 días</option>
+      </select>
+    </label>
+    <button type="button" (click)="load(0)" [disabled]="loading()">Actualizar</button>
+  </div>
+
+  @if (error()) {
+    <p class="notice error" role="alert">{{ error() }}</p>
+  }
+
+  @if (result(); as page) {
+    @if (page.content.length) {
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Fecha</th>
+              <th scope="col">Aeronave</th>
+              <th scope="col">Zona</th>
+              <th scope="col">Distancia</th>
+              <th scope="col">Severidad</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (alert of page.content; track alert.id) {
+              <tr>
+                <td class="mono">{{ alert.detectedAt | date: 'dd/MM/yy HH:mm:ss' }}</td>
+                <td class="mono">{{ alert.aircraftCallsign || alert.aircraftIcao }}</td>
+                <td>{{ alert.zoneName }}</td>
+                <td class="mono">{{ alert.distanceKm }} km</td>
+                <td>
+                  <span class="severity" [attr.data-kind]="alert.severity">
+                    {{ alert.severity === 'HIGH' ? 'Alta' : 'Media' }}
+                  </span>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <div class="pager">
+        <button
+          type="button"
+          [disabled]="page.number === 0 || loading()"
+          (click)="load(page.number - 1)"
+        >
+          Anterior
+        </button>
+        <span>Página {{ page.number + 1 }} de {{ page.totalPages }}</span>
+        <button
+          type="button"
+          [disabled]="page.number + 1 >= page.totalPages || loading()"
+          (click)="load(page.number + 1)"
+        >
+          Siguiente
+        </button>
+      </div>
+    } @else {
+      <p class="empty">No hay alertas con estos filtros.</p>
+    }
+  } @else if (loading()) {
+    <p class="empty">Cargando histórico…</p>
+  }
+</section>
