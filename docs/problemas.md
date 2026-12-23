@@ -35,6 +35,12 @@
 - **Causa:** el scheduler y las peticiones web guardaban las mismas filas a la vez y en distinto orden, así que cada transacción esperaba a la otra.
 - **Solución:** guardar siempre ordenado por ICAO y dejar que solo un hilo actualice. Si la base de datos falla, se sirven los datos recibidos y el log dice la causa real.
 
+## El panel se publicó sin parte de los estilos
+
+- **Qué pasaba:** en Vercel, los campos y botones del panel salían con el aspecto por defecto del navegador. En local y en los tests se veía bien.
+- **Causa:** al compilar para producción, Angular incrusta el CSS crítico y carga el resto con `media="print"`, que luego activa un script en línea. La CSP (`script-src 'self'`) bloquea ese script. En local no hay CSP, porque la pone `vercel.json`.
+- **Solución:** `inlineCritical: false` en `angular.json`. La hoja de estilos se carga con un `<link>` normal y no hace falta relajar la CSP con `'unsafe-inline'`.
+
 ## Pendiente
 
 - Las fechas de las alertas no llevan zona horaria: se muestran con la hora del servidor.
